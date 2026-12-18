@@ -2,10 +2,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { NextRequest } from "next/server";
-import { listAyurvedaLeads } from "@/lib/ayurvedaLeads";
+import { formatSlot } from "@/lib/ayurveda/slots";
+import { listAyurvedaLeads, parseStageFilter } from "@/lib/ayurvedaLeads";
 import { formatIST, sourceOf } from "@/lib/leads";
 
-/** CSV of the Ayurveda leads tab's current search. */
+/** CSV of the Ayurveda leads tab's current search and stage filter. */
 
 const cell = (v: unknown) => {
   let s = v == null ? "" : String(v);
@@ -16,16 +17,50 @@ const cell = (v: unknown) => {
 
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim().slice(0, 100);
-  const leads = await listAyurvedaLeads({ q, take: 50000, skip: 0 });
+  const stage = parseStageFilter(req.nextUrl.searchParams.get("stage") || "");
+  const leads = await listAyurvedaLeads({ q, stage, take: 50000, skip: 0 });
 
-  const header = ["Submitted (IST)", "Name", "Phone", "Email", "Clinic / Hospital", "Occupation", "Source", "Page URL"];
+  const header = [
+    "Submitted (IST)",
+    "Stage",
+    "Name",
+    "Phone",
+    "Email",
+    "Clinic / Hospital",
+    "Location",
+    "Occupation",
+    "Ran Ads Before",
+    "Ad Platforms",
+    "Ad Budget",
+    "Ad Challenges",
+    "Launch Timeline",
+    "Scale to ₹5L+",
+    "Growth Objectives",
+    "Monthly Revenue",
+    "Consultation (IST)",
+    "Meet Link",
+    "Source",
+    "Page URL",
+  ];
   const rows = leads.map((l) => [
     formatIST(l.createdAt),
+    l.stage,
     l.name,
     l.phone,
     l.email,
     l.clinic,
+    l.clinicLocation,
     l.occupation,
+    l.ranAdsBefore == null ? "" : l.ranAdsBefore ? "Yes" : "No",
+    l.adPlatforms.join(", "),
+    l.adBudget,
+    l.adChallenges.join(", "),
+    l.launchTimeline,
+    l.scaleWillingness,
+    l.growthObjectives.join(", "),
+    l.monthlyRevenue,
+    l.consultationAt ? formatSlot(l.consultationAt) : "",
+    l.meetLink,
     sourceOf(l.pageUrl),
     l.pageUrl,
   ]);

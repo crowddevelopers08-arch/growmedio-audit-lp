@@ -60,16 +60,37 @@ export function appendLeadToSheet(lead: { name: string; phone: string }) {
   return postToSheet({ action: "lead", name: lead.name, phone: lead.phone });
 }
 
-/** Ayurveda funnel form (app/api/ayurveda-lead) — goes to its own "Ayurveda Leads" tab. */
+/**
+ * Ayurveda funnel form: a new row in its own "Ayurveda Leads" tab. Step 1 on
+ * /ayurveda (app/api/ayurveda/lead) sends only the contact details;
+ * /ayurveda-copy (app/api/ayurveda-lead) also sends clinic and occupation.
+ */
 export function appendAyurvedaLeadToSheet(lead: {
+  leadId?: string | null;
   name: string;
   phone: string;
   email: string;
-  clinic: string;
-  occupation: string;
+  clinic?: string;
+  occupation?: string;
+  stage?: string;
   pageUrl?: string;
 }) {
-  return postToSheet({ action: "ayurveda_lead", ...lead, pageUrl: lead.pageUrl || "" });
+  return postToSheet({ action: "ayurveda_lead", ...lead, leadId: lead.leadId || "", pageUrl: lead.pageUrl || "" });
+}
+
+/**
+ * Steps 2 and 3 on /ayurveda: fills in the lead's existing row, found by Lead
+ * ID, or by phone if the row has no ID. `fields` is keyed by the tab's column
+ * headers (see AYURVEDA_HEADERS in scripts/google-sheets.gs).
+ */
+export function updateAyurvedaLeadInSheet(lead: {
+  leadId?: string | null;
+  name: string;
+  phone: string;
+  email: string;
+  fields: Record<string, string>;
+}) {
+  return postToSheet({ action: "ayurveda_update", ...lead, leadId: lead.leadId || "" });
 }
 
 /** Marks the lead with this number as Paid (adds a row if none matches). */

@@ -40,21 +40,53 @@ model AuditLpLead {
   @@map("audit_lp_leads")
 }
 
-/// A submission from the free-session form on the Ayurveda funnel (/ayurveda).
-/// Shown on /dashboard/ayurveda and copied to the "Ayurveda Leads" sheet tab.
+/// How far an Ayurveda lead got through the three-step form on /ayurveda.
+enum AyurvedaLeadStage {
+  contact // step 1: name, email, phone
+  qualified // step 2: clinic + ads questions
+  booked // step 3: consultation booked in Google Calendar
+}
+
+/// A submission from the Ayurveda funnel form. /ayurveda creates the row at
+/// step 1 and fills it in at steps 2 and 3; /ayurveda-copy still sends
+/// everything in one step. Shown on /dashboard/ayurveda and copied to the
+/// "Ayurveda Leads" sheet tab.
 model AyurvedaLead {
-  id         String   @id @default(uuid()) @db.Uuid
+  id         String            @id @default(uuid()) @db.Uuid
   name       String
   phone      String // digits incl. country code, no "+"
   email      String
-  clinic     String
-  occupation String
-  pageUrl    String?  @map("page_url")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  stage      AyurvedaLeadStage @default(contact)
+
+  // Step 2. Answers are stored as the option label picked (see lib/ayurveda/funnel.ts).
+  clinic           String?
+  clinicLocation   String?  @map("clinic_location")
+  occupation       String?
+  ranAdsBefore     Boolean? @map("ran_ads_before")
+  /// Platforms used (ran ads) or to focus on (hasn't yet).
+  adPlatforms      String[] @default([]) @map("ad_platforms")
+  /// Current (ran ads) or preferred (hasn't yet) monthly budget.
+  adBudget         String?  @map("ad_budget")
+  adChallenges     String[] @default([]) @map("ad_challenges")
+  launchTimeline   String?  @map("launch_timeline")
+  scaleWillingness String?  @map("scale_willingness")
+  growthObjectives String[] @default([]) @map("growth_objectives")
+  monthlyRevenue   String?  @map("monthly_revenue")
+  qualifiedAt      DateTime? @map("qualified_at")
+
+  // Step 3.
+  consultationAt  DateTime? @map("consultation_at")
+  calendarEventId String?   @map("calendar_event_id")
+  meetLink        String?   @map("meet_link")
+  bookedAt        DateTime? @map("booked_at")
+
+  pageUrl   String?  @map("page_url")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([createdAt(sort: Desc)])
   @@index([phone])
+  @@index([consultationAt])
   @@map("ayurveda_leads")
 }
 

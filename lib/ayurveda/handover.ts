@@ -6,6 +6,8 @@ export interface AyurvedaLeadRecord {
   firstName: string;
   /** Pixel / Conversions API Lead event id, also used to fire the thank-you event once. */
   eventId: string;
+  /** Set once step 3 has booked the call (/ayurveda only). */
+  consultation?: { start: string; meetLink: string | null };
 }
 
 export function rememberAyurvedaLead(record: AyurvedaLeadRecord) {

@@ -22,11 +22,18 @@
    "paid" can arrive twice (verify and webhook) — the second is a no-op.
    If no row matches the number, a new "Paid" row is added so nothing is lost.
 
-   Tab "Ayurveda Leads" (free session form on /ayurveda):
+   Tab "Ayurveda Leads" (free session form on /ayurveda and /ayurveda-copy):
 
-     action: "ayurveda_lead"  (app/api/ayurveda-lead)
-       { timestamp, name, phone, email, clinic, occupation, pageUrl }
+     action: "ayurveda_lead"  (app/api/ayurveda/lead — step 1 on /ayurveda;
+                               app/api/ayurveda-lead — /ayurveda-copy)
+       { timestamp, leadId, name, phone, email, clinic, occupation, stage, pageUrl }
                                            → new row (no payment involved)
+
+     action: "ayurveda_update"  (app/api/ayurveda/qualify + book — steps 2, 3)
+       { timestamp, leadId, name, phone, email, fields: { <header>: value } }
+                                           → fills in that lead's row, found by
+                                             Lead ID, else the newest row with
+                                             that phone; adds a row if none
 
    Both tabs are created automatically on their first lead; run
    setupSheets() once from the editor to create them up front.
@@ -56,8 +63,15 @@ var DEFAULT_TAB = 'Audit LP Leads';
 var DEFAULT_HEADER_COLOR = '#0B3D2E';
 
 var AYURVEDA_TAB = 'Ayurveda Leads';
-var AYURVEDA_HEADERS = ['Timestamp', 'Name', 'Phone', 'Email', 'Clinic / Hospital', 'Occupation', 'Source', 'Page URL'];
-var AYURVEDA_WIDTHS = [190, 200, 160, 240, 240, 200, 160, 320];
+// An existing tab gets any missing column added at its right-hand end;
+// rows are written by header name, so the order there doesn't matter.
+var AYURVEDA_HEADERS = [
+  'Timestamp', 'Name', 'Phone', 'Email', 'Clinic / Hospital', 'Occupation', 'Source', 'Page URL',
+  'Lead ID', 'Stage', 'Location', 'Ran Ads Before', 'Ad Platforms', 'Ad Budget', 'Ad Challenges',
+  'Launch Timeline', 'Scale to 5L+', 'Growth Objectives', 'Monthly Revenue', 'Consultation (IST)', 'Meet Link'
+];
+var AYURVEDA_WIDTHS = [190, 200, 160, 240, 240, 200, 160, 320,
+  290, 110, 200, 120, 240, 130, 280, 150, 240, 300, 160, 230, 260];
 var AYURVEDA_HEADER_COLOR = '#7A5410';
 
 var PAID = 'Paid';
@@ -97,6 +111,10 @@ function doPost(e) {
     if (data.action === 'ayurveda_lead') {
       var ayRow = appendAyurvedaRow(getOrCreateAyurvedaSheet(ss), data, ts);
       return _json({ success: true, tab: AYURVEDA_TAB, action: data.action, row: ayRow });
+    }
+    if (data.action === 'ayurveda_update') {
+      var upRow = updateAyurvedaRow(getOrCreateAyurvedaSheet(ss), data, ts);
+      return _json({ success: true, tab: AYURVEDA_TAB, action: data.action, row: upRow });
     }
 
     var sheet = getOrCreateLeadSheet(ss, DEFAULT_TAB);
@@ -337,6 +355,8 @@ function markPaid(sheet, data, ts) {
 function appendAyurvedaRow(sheet, data, ts) {
   var result = _appendByHeaders(sheet, {
     'Timestamp': ts,
+    'Lead ID': data.leadId || '',
+    'Stage': data.stage || '',
     'Name': data.name || '',
     'Phone': _phone(data.phone),
     'Email': data.email || '',
@@ -346,8 +366,58 @@ function appendAyurvedaRow(sheet, data, ts) {
     'Page URL': data.pageUrl || ''
   }, AYURVEDA_HEADERS, AYURVEDA_HEADER_COLOR);
 
-  _centerColumns(sheet, result.headers, result.row, ['Phone']);
+  _centerColumns(sheet, result.headers, result.row, ['Phone', 'Stage']);
   return result.row;
+}
+
+/** Steps 2 and 3: writes `data.fields` (keyed by header) into the lead's row. */
+function updateAyurvedaRow(sheet, data, ts) {
+  var headers = _ensureHeaders(sheet, AYURVEDA_HEADERS, AYURVEDA_HEADER_COLOR);
+  var fields = data.fields || {};
+  var rowIndex = _findAyurvedaRow(sheet, headers, data);
+
+  if (rowIndex === -1) {
+    // Step 1 never reached the sheet: add the lead now, so nothing is lost.
+    var valueMap = {
+      'Timestamp': ts,
+      'Lead ID': data.leadId || '',
+      'Name': data.name || '',
+      'Phone': _phone(data.phone),
+      'Email': data.email || ''
+    };
+    Object.keys(fields).forEach(function (h) { valueMap[h] = fields[h]; });
+    var result = _appendByHeaders(sheet, valueMap, AYURVEDA_HEADERS, AYURVEDA_HEADER_COLOR);
+    _centerColumns(sheet, result.headers, result.row, ['Phone', 'Stage']);
+    return result.row;
+  }
+
+  Object.keys(fields).forEach(function (h) {
+    var idx = headers.indexOf(h);
+    if (idx === -1) return;
+    sheet.getRange(rowIndex, idx + 1).setNumberFormat('@').setValue(fields[h] == null ? '' : String(fields[h]));
+  });
+  return rowIndex;
+}
+
+/** The lead's row: by Lead ID, else the newest row with the same phone. -1 if none. */
+function _findAyurvedaRow(sheet, headers, data) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return -1;
+  var values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+  var idIdx = headers.indexOf('Lead ID');
+  var phoneIdx = headers.indexOf('Phone');
+
+  if (data.leadId && idIdx !== -1) {
+    for (var i = values.length - 1; i >= 0; i--) {
+      if (String(values[i][idIdx]).trim() === data.leadId) return i + 2;
+    }
+  }
+  if (phoneIdx !== -1) {
+    for (var j = values.length - 1; j >= 0; j--) {
+      if (_samePhone(values[j][phoneIdx], data.phone)) return j + 2;
+    }
+  }
+  return -1;
 }
 
 /** utm_source · utm_campaign off the page URL ("facebook" / "google" for click ids, else "direct"). */

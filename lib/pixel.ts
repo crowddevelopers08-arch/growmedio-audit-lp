@@ -46,6 +46,12 @@ export function trackLead(eventId?: string) {
   pushDataLayer("Lead", eventId ? { event_id: eventId } : {});
 }
 
+/** Ayurveda funnel: consultation call booked (step 3 on /ayurveda). */
+export function trackSchedule() {
+  fbq("track", "Schedule", { content_name: "Ayurveda Free Strategy Session" });
+  pushDataLayer("Schedule", { form: "ayurveda" });
+}
+
 /** Razorpay checkout opened. */
 export function trackInitiateCheckout(value: number) {
   fbq("track", "InitiateCheckout", { value, currency: "INR" });
