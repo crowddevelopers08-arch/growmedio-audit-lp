@@ -33,6 +33,8 @@ function where(q: string, stage: StageFilter = "all"): Prisma.AyurvedaLeadWhereI
       { email: { contains: q, mode: "insensitive" } },
       { clinic: { contains: q, mode: "insensitive" } },
       { occupation: { contains: q, mode: "insensitive" } },
+      { designation: { contains: q, mode: "insensitive" } },
+      { website: { contains: q, mode: "insensitive" } },
       { clinicLocation: { contains: q, mode: "insensitive" } },
       { pageUrl: { contains: q, mode: "insensitive" } },
       ...(digits ? [{ phone: { contains: digits } }] : []),

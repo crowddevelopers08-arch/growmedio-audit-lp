@@ -61,6 +61,12 @@ model AyurvedaLead {
   // Step 2. Answers are stored as the option label picked (see lib/ayurveda/funnel.ts).
   clinic           String?
   clinicLocation   String?  @map("clinic_location")
+  designation      String?
+  annualTurnover   String?  @map("annual_turnover")
+  monthlyAdSpend   String?  @map("monthly_ad_spend")
+  branches         String?
+  website          String?
+  // Answers to the previous version of step 2; kept for older leads.
   occupation       String?
   ranAdsBefore     Boolean? @map("ran_ads_before")
   /// Platforms used (ran ads) or to focus on (hasn't yet).

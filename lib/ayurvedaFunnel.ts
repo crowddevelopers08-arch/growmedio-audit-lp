@@ -62,16 +62,12 @@ export function sheetQualification(q: Qualification): Record<string, string> {
   return {
     Stage: "qualified",
     "Clinic / Hospital": q.clinic,
+    Designation: q.designation,
+    "Annual Turnover": q.annualTurnover,
+    "Monthly Ad Spend": q.monthlyAdSpend,
+    Branches: q.branches,
+    Website: q.website,
     Location: q.clinicLocation,
-    Occupation: q.occupation,
-    "Ran Ads Before": q.ranAdsBefore ? "Yes" : "No",
-    "Ad Platforms": q.adPlatforms.join(", "),
-    "Ad Budget": q.adBudget,
-    "Ad Challenges": q.adChallenges.join(", "),
-    "Launch Timeline": q.launchTimeline ?? "",
-    "Scale to 5L+": q.scaleWillingness,
-    "Growth Objectives": q.growthObjectives.join(", "),
-    "Monthly Revenue": q.monthlyRevenue,
   };
 }
 

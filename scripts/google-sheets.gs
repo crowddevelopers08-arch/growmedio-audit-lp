@@ -68,10 +68,12 @@ var AYURVEDA_TAB = 'Ayurveda Leads';
 var AYURVEDA_HEADERS = [
   'Timestamp', 'Name', 'Phone', 'Email', 'Clinic / Hospital', 'Occupation', 'Source', 'Page URL',
   'Lead ID', 'Stage', 'Location', 'Ran Ads Before', 'Ad Platforms', 'Ad Budget', 'Ad Challenges',
-  'Launch Timeline', 'Scale to 5L+', 'Growth Objectives', 'Monthly Revenue', 'Consultation (IST)', 'Meet Link'
+  'Launch Timeline', 'Scale to 5L+', 'Growth Objectives', 'Monthly Revenue', 'Consultation (IST)', 'Meet Link',
+  'Designation', 'Annual Turnover', 'Monthly Ad Spend', 'Branches', 'Website'
 ];
 var AYURVEDA_WIDTHS = [190, 200, 160, 240, 240, 200, 160, 320,
-  290, 110, 200, 120, 240, 130, 280, 150, 240, 300, 160, 230, 260];
+  290, 110, 200, 120, 240, 130, 280, 150, 240, 300, 160, 230, 260,
+  240, 200, 200, 120, 260];
 var AYURVEDA_HEADER_COLOR = '#7A5410';
 
 var PAID = 'Paid';

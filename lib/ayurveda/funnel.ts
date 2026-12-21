@@ -8,53 +8,40 @@
  * not rename answers already saved.
  */
 
-export const OCCUPATIONS = [
-  "Hospital Owner",
-  "Clinic Owner",
-  "Founder",
-  "Ayurveda Doctor",
-  "Hospital Administrator",
+/** Designation, and whether they own the clinic. */
+export const DESIGNATIONS = [
+  "Owner / Founder",
+  "Co-Owner / Partner",
+  "Managing Director / CEO",
+  "Doctor (Owner)",
+  "Doctor (Not Owner)",
+  "Hospital Administrator / Manager",
   "Marketing Head",
   "Others",
 ];
 
-export const AD_BUDGETS = ["₹1–2L", "₹2–3L", "₹3–5L", "₹5–10L", "Above ₹10L"];
-
-/** Ran ads before → which platforms. */
-export const PLATFORMS_USED = ["Meta", "Google", "YouTube", "LinkedIn", "Others"];
-/** Hasn't run ads → which platforms to focus on. */
-export const PLATFORMS_PLANNED = ["Meta", "Google", "YouTube", "LinkedIn", "Open to Expert Recommendations"];
-
-export const AD_CHALLENGES = [
-  "Poor Lead Quality",
-  "High CPL",
-  "Low Patient Conversion",
-  "Low OP Consultations",
-  "Low IP Admissions",
-  "Difficulty Scaling",
-  "Others",
+export const ANNUAL_TURNOVERS = [
+  "Below ₹50 Lakhs",
+  "₹50 Lakhs – ₹1 Cr",
+  "₹1 – 3 Cr",
+  "₹3 – 5 Cr",
+  "₹5 – 10 Cr",
+  "₹10 – 25 Cr",
+  "Above ₹25 Cr",
+  "Prefer Not to Disclose",
 ];
 
-export const SCALE_IF_RAN = [
-  "Yes, Ready to Scale",
-  "Yes, Based on Performance and ROI",
-  "Already Spending ₹5L or Above",
-  "Not at the Moment",
-];
-export const SCALE_IF_NEW = ["Yes, Ready to Scale", "Yes, Based on Performance and ROI", "Prefer a Fixed Budget"];
-
-export const LAUNCH_TIMELINES = ["Immediately", "Within 15 Days", "Within 30 Days", "Within 3 Months", "Just Exploring"];
-
-export const GROWTH_OBJECTIVES = [
-  "Increase OP Consultations",
-  "Increase IP Admissions",
-  "Increase Therapy Bookings",
-  "Increase Patient Enquiries",
-  "Promote Specialised Treatments",
-  "Expand to Multiple Locations",
+export const MONTHLY_AD_SPENDS = [
+  "Not Running Ads Yet",
+  "Below ₹50,000",
+  "₹50,000 – ₹1 Lakh",
+  "₹1 – 2 Lakhs",
+  "₹2 – 5 Lakhs",
+  "₹5 – 10 Lakhs",
+  "Above ₹10 Lakhs",
 ];
 
-export const MONTHLY_REVENUES = ["Below ₹10L", "₹10–25L", "₹25–50L", "₹50L–1Cr", "Above ₹1Cr", "Prefer Not to Disclose"];
+export const BRANCH_COUNTS = ["1", "2 – 3", "4 – 5", "6 – 10", "More than 10"];
 
 // ── Step 1 ───────────────────────────────────────────────────────────────────
 
@@ -105,48 +92,42 @@ export function validateContact(raw: unknown): Result<Contact, ContactField> {
 /** Named like the AyurvedaLead columns, so a validated value can be saved as it is. */
 export interface Qualification {
   clinic: string;
+  designation: string;
+  annualTurnover: string;
+  monthlyAdSpend: string;
+  branches: string;
+  /** Optional: "" when they have none. */
+  website: string;
   clinicLocation: string;
-  occupation: string;
-  ranAdsBefore: boolean;
-  adPlatforms: string[];
-  adBudget: string;
-  /** Only when they have run ads. */
-  adChallenges: string[];
-  /** Only when they haven't. */
-  launchTimeline: string | null;
-  scaleWillingness: string;
-  growthObjectives: string[];
-  monthlyRevenue: string;
 }
 
 export type QualificationField = keyof Qualification;
 
-/** The form's own state: the ads answer is still unset until they pick one. */
-export type QualificationDraft = Omit<Qualification, "ranAdsBefore" | "launchTimeline"> & {
-  ranAdsBefore: boolean | null;
-  launchTimeline: string;
-};
+/** The form's own state. */
+export type QualificationDraft = Qualification;
 
 export const EMPTY_QUALIFICATION: QualificationDraft = {
   clinic: "",
+  designation: "",
+  annualTurnover: "",
+  monthlyAdSpend: "",
+  branches: "",
+  website: "",
   clinicLocation: "",
-  occupation: "",
-  ranAdsBefore: null,
-  adPlatforms: [],
-  adBudget: "",
-  adChallenges: [],
-  launchTimeline: "",
-  scaleWillingness: "",
-  growthObjectives: [],
-  monthlyRevenue: "",
 };
 
-/** The options each question offers, which depend on the "run paid ads before?" answer. */
-export function optionsFor(ranAdsBefore: boolean) {
-  return {
-    platforms: ranAdsBefore ? PLATFORMS_USED : PLATFORMS_PLANNED,
-    scale: ranAdsBefore ? SCALE_IF_RAN : SCALE_IF_NEW,
-  };
+/** "clinic.com", "www.clinic.com/x" or "https://…" → a URL with a scheme; null if it isn't one. */
+export function normalizeWebsite(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return "";
+  const withScheme = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  try {
+    const u = new URL(withScheme);
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(u.hostname)) return null;
+    return withScheme;
+  } catch {
+    return null;
+  }
 }
 
 export function validateQualification(raw: unknown): Result<Qualification, QualificationField> {
@@ -158,77 +139,59 @@ export function validateQualification(raw: unknown): Result<Qualification, Quali
     if (!options.includes(v)) errors[key] = err;
     return v;
   };
-  const many = (key: QualificationField, options: string[], err: string) => {
-    const list = Array.isArray(r[key]) ? (r[key] as unknown[]).map((v) => text(v)) : [];
-    const picked = options.filter((o) => list.includes(o)); // option order, no duplicates
-    if (!picked.length || picked.length !== new Set(list).size) errors[key] = err;
-    return picked;
-  };
 
   const clinic = text(r.clinic);
-  const clinicLocation = text(r.clinicLocation);
   if (clinic.length < 2) errors.clinic = "Please enter your hospital or clinic name.";
+  const designation = one("designation", DESIGNATIONS, "Please choose your designation.");
+  const annualTurnover = one("annualTurnover", ANNUAL_TURNOVERS, "Please choose your annual turnover.");
+  const monthlyAdSpend = one("monthlyAdSpend", MONTHLY_AD_SPENDS, "Please choose your monthly ad spend.");
+  const branches = one("branches", BRANCH_COUNTS, "Please choose the number of branches.");
+  const website = normalizeWebsite(text(r.website, 300));
+  if (website === null) errors.website = "Enter a valid website, e.g. yourclinic.com (or leave it blank).";
+  const clinicLocation = text(r.clinicLocation);
   if (clinicLocation.length < 2) errors.clinicLocation = "Please enter your city or area.";
-  const occupation = one("occupation", OCCUPATIONS, "Please choose your role.");
 
-  const ranAdsBefore = typeof r.ranAdsBefore === "boolean" ? r.ranAdsBefore : null;
-  if (ranAdsBefore === null) errors.ranAdsBefore = "Please choose Yes or No.";
-
-  let adPlatforms: string[] = [];
-  let adBudget = "";
-  let adChallenges: string[] = [];
-  let launchTimeline: string | null = null;
-  let scaleWillingness = "";
-  if (ranAdsBefore !== null) {
-    const opts = optionsFor(ranAdsBefore);
-    adPlatforms = many("adPlatforms", opts.platforms, "Choose at least one platform.");
-    adBudget = one("adBudget", AD_BUDGETS, "Please choose a budget.");
-    scaleWillingness = one("scaleWillingness", opts.scale, "Please choose an option.");
-    if (ranAdsBefore) adChallenges = many("adChallenges", AD_CHALLENGES, "Choose at least one challenge.");
-    else launchTimeline = one("launchTimeline", LAUNCH_TIMELINES, "Please choose when you plan to start.");
-  }
-
-  const growthObjectives = many("growthObjectives", GROWTH_OBJECTIVES, "Choose at least one objective.");
-  const monthlyRevenue = one("monthlyRevenue", MONTHLY_REVENUES, "Please choose an option.");
-
-  if (Object.keys(errors).length || ranAdsBefore === null) return { ok: false, errors };
+  if (Object.keys(errors).length || website === null) return { ok: false, errors };
   return {
     ok: true,
-    value: {
-      clinic,
-      clinicLocation,
-      occupation,
-      ranAdsBefore,
-      adPlatforms,
-      adBudget,
-      adChallenges,
-      launchTimeline,
-      scaleWillingness,
-      growthObjectives,
-      monthlyRevenue,
-    },
+    value: { clinic, designation, annualTurnover, monthlyAdSpend, branches, website, clinicLocation },
   };
 }
 
-/** Anything shaped like the step-2 answers: a validated value or a saved AyurvedaLead row. */
-export type Answers = {
-  [K in QualificationField]?: K extends "adPlatforms" | "adChallenges" | "growthObjectives"
-    ? string[]
-    : K extends "ranAdsBefore"
-      ? boolean | null
-      : string | null;
+/**
+ * Anything shaped like the step-2 answers: a validated value or a saved
+ * AyurvedaLead row. Rows saved before the current questions also carry the
+ * old answers (occupation, the paid-ads branch, objectives, revenue).
+ */
+export type Answers = { [K in QualificationField]?: string | null } & {
+  occupation?: string | null;
+  ranAdsBefore?: boolean | null;
+  launchTimeline?: string | null;
+  adPlatforms?: string[];
+  adBudget?: string | null;
+  adChallenges?: string[];
+  scaleWillingness?: string | null;
+  growthObjectives?: string[];
+  monthlyRevenue?: string | null;
 };
 
 /**
- * The step-2 answers as [question, answer] pairs, worded for the branch the
- * lead took. Used by the TeleCRM notes, the calendar invite and the dashboard.
+ * The step-2 answers as [question, answer] pairs. Used by the TeleCRM notes,
+ * the calendar invite and the dashboard. Older leads' answers to the previous
+ * questions are listed after the current ones, so nothing saved is hidden.
  */
 export function answerRows(a: Answers): [string, string][] {
   const ran = a.ranAdsBefore;
   const list = (v?: string[]) => (v?.length ? v.join(", ") : "");
   const rows: [string, string | null | undefined][] = [
     ["Clinic / Hospital", a.clinic],
+    ["Designation", a.designation],
+    ["Annual turnover", a.annualTurnover],
+    ["Monthly ad spend", a.monthlyAdSpend],
+    ["Number of branches", a.branches],
+    ["Website", a.website],
     ["Location", a.clinicLocation],
+    // previous version of the form
     ["Occupation", a.occupation],
     ["Run paid ads before", ran == null ? "" : ran ? "Yes" : "No"],
     ["Planning to launch ads", ran === false ? a.launchTimeline : ""],

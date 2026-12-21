@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { postToTeleCRM } from "@/lib/telecrm";
 
 /**
- * Step 2 of 3 on /ayurveda: clinic details and the paid-ads questions.
+ * Step 2 of 3 on /ayurveda: clinic name, designation, turnover, ad spend, branches, website, location.
  * Body: { leadId, contact: { name, email, phone }, answers: Qualification }.
  * Saved on the step-1 lead in Neon, TeleCRM and the sheet.
  */
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   after(() =>
     settleAll("qualify", [
-      ["TeleCRM", postToTeleCRM(crmUpdate(c, "Ayurveda form step 2 of 3: clinic and ads details", answerRows(q)))],
+      ["TeleCRM", postToTeleCRM(crmUpdate(c, "Ayurveda form step 2 of 3: clinic details", answerRows(q)))],
       [
         "Google Sheets",
         updateAyurvedaLeadInSheet({ leadId: isLeadId(body.leadId) ? body.leadId : null, ...c, fields: sheetFields }),

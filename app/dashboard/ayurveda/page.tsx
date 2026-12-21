@@ -182,8 +182,9 @@ function Shell({ children }: { children: ReactNode }) {
 
 /** One lead: who, how to reach them, their clinic, the call, and every answer they gave. */
 function LeadCard({ lead }: { lead: AyurvedaLead }) {
-  // Clinic, location and occupation already have their own places on the card.
-  const answers = answerRows(lead).filter(([q]) => !["Clinic / Hospital", "Location", "Occupation"].includes(q));
+  // Clinic, location and role already have their own places on the card.
+  const role = lead.designation || lead.occupation;
+  const answers = answerRows(lead).filter(([q]) => !["Clinic / Hospital", "Location", "Designation", "Occupation"].includes(q));
 
   return (
     <article className="rounded-[18px] border border-line bg-surface">
@@ -193,7 +194,7 @@ function LeadCard({ lead }: { lead: AyurvedaLead }) {
             <h2 className="font-display text-[1.05rem] font-semibold text-ink">{lead.name}</h2>
             <StageBadge lead={lead} />
           </div>
-          {lead.occupation && <p className="mt-0.5 text-[0.84rem] text-dim">{lead.occupation}</p>}
+          {role && <p className="mt-0.5 text-[0.84rem] text-dim">{role}</p>}
         </div>
         <div className="text-right text-[0.8rem] text-faint max-[560px]:text-left">
           Submitted

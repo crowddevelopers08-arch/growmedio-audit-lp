@@ -4,17 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanding } from "./LandingProvider";
 import { Button } from "./ui/Button";
-import { LeafIcon, TickIcon } from "./ui/Icons";
+import { LeafIcon } from "./ui/Icons";
 import { rememberAyurvedaLead } from "@/lib/ayurveda/handover";
 import {
-  AD_BUDGETS,
-  AD_CHALLENGES,
+  ANNUAL_TURNOVERS,
+  BRANCH_COUNTS,
+  DESIGNATIONS,
   EMPTY_QUALIFICATION,
-  GROWTH_OBJECTIVES,
-  LAUNCH_TIMELINES,
-  MONTHLY_REVENUES,
-  OCCUPATIONS,
-  optionsFor,
+  MONTHLY_AD_SPENDS,
   validateContact,
   validateQualification,
   type Contact,
@@ -28,7 +25,7 @@ import { trackLead, trackSchedule } from "@/lib/pixel";
 /**
  * The three-step form on /ayurveda:
  *   1. name, email, phone      → app/api/ayurveda/lead    (the lead is captured here)
- *   2. clinic + ads questions  → app/api/ayurveda/qualify (same lead)
+ *   2. clinic details          → app/api/ayurveda/qualify (same lead)
  *   3. consultation slot       → app/api/ayurveda/book    (Google Calendar + Meet, then /ayurveda/thank-you)
  * Closing the modal keeps the progress: opening it again resumes at the same step.
  */
@@ -50,19 +47,26 @@ const CONTACT_FIELDS: {
   { id: "phone", label: "Phone number", type: "tel", autoComplete: "tel-national", placeholder: "98765 43210", inputMode: "tel" },
 ];
 
-/** Step-2 fields in the order they appear, for moving focus to the first missing answer. */
-const ANSWER_ORDER: QualificationField[] = [
-  "clinic",
-  "clinicLocation",
-  "occupation",
-  "ranAdsBefore",
-  "launchTimeline",
-  "adPlatforms",
-  "adBudget",
-  "adChallenges",
-  "scaleWillingness",
-  "growthObjectives",
-  "monthlyRevenue",
+type AnswerField = {
+  id: QualificationField;
+  label: string;
+  /** Answered from a dropdown; otherwise typed. */
+  options?: string[];
+  placeholder: string;
+  autoComplete?: string;
+  inputMode?: "url";
+  optional?: boolean;
+};
+
+/** Step-2 questions, in the order they appear. */
+const ANSWER_FIELDS: AnswerField[] = [
+  { id: "clinic", label: "Clinic / Hospital name", placeholder: "Your hospital or clinic", autoComplete: "organization" },
+  { id: "designation", label: "Designation & ownership", options: DESIGNATIONS, placeholder: "Select your designation" },
+  { id: "annualTurnover", label: "Annual turnover", options: ANNUAL_TURNOVERS, placeholder: "Select annual turnover" },
+  { id: "monthlyAdSpend", label: "Monthly advertising expenditure", options: MONTHLY_AD_SPENDS, placeholder: "Select monthly ad spend" },
+  { id: "branches", label: "Number of branches", options: BRANCH_COUNTS, placeholder: "Select number of branches" },
+  { id: "website", label: "Website", placeholder: "yourclinic.com", autoComplete: "url", inputMode: "url", optional: true },
+  { id: "clinicLocation", label: "Location", placeholder: "City, area", autoComplete: "address-level2" },
 ];
 
 const STEPS: Record<Step, { title: string; sub: string }> = {
@@ -230,15 +234,8 @@ export function LeadModal() {
   };
 
   // ── step 2 ──
-  const setAnswer = <K extends keyof QualificationDraft>(key: K, value: QualificationDraft[K]) => {
-    setAnswers((a) => {
-      const next = { ...a, [key]: value };
-      // The YES and NO branches offer different options, so a switch clears their answers.
-      if (key === "ranAdsBefore" && a.ranAdsBefore !== value) {
-        Object.assign(next, { adPlatforms: [], adChallenges: [], launchTimeline: "", scaleWillingness: "" });
-      }
-      return next;
-    });
+  const setAnswer = (key: QualificationField, value: string) => {
+    setAnswers((a) => ({ ...a, [key]: value }));
     setAnswerErr((e) => {
       if (!e[key]) return e;
       const rest = { ...e };
@@ -253,11 +250,11 @@ export function LeadModal() {
     const v = validateQualification(answers);
     if (!v.ok) {
       setAnswerErr(v.errors);
-      const firstBad = ANSWER_ORDER.find((f) => v.errors[f]);
-      const el = firstBad && document.getElementById(`q-${firstBad}`);
+      const firstBad = ANSWER_FIELDS.find((f) => v.errors[f.id]);
+      const el = firstBad && document.getElementById(`q-${firstBad.id}`);
       if (el) {
         el.scrollIntoView({ block: "center", behavior: "smooth" });
-        (el.matches("input") ? el : el.querySelector<HTMLElement>("input"))?.focus({ preventScroll: true });
+        el.focus({ preventScroll: true });
       }
       return;
     }
@@ -315,8 +312,6 @@ export function LeadModal() {
     router.push("/ayurveda/thank-you");
   };
 
-  const ranAds = answers.ranAdsBefore;
-  const branch = ranAds === null ? null : optionsFor(ranAds);
   const dayObj = slots.days.find((d) => d.date === day);
 
   return (
@@ -435,123 +430,61 @@ export function LeadModal() {
 
           {step === 2 && (
             <form noValidate onSubmit={submitAnswers}>
-              <div className="mt-5 grid gap-5">
-                <div className="grid gap-3">
-                  <div>
-                    <Label htmlFor="q-clinic">Hospital / Clinic name</Label>
-                    <input
-                      id="q-clinic"
-                      name="clinic"
-                      autoComplete="organization"
-                      placeholder="Your hospital or clinic"
-                      value={answers.clinic}
-                      aria-invalid={!!answerErr.clinic}
-                      onChange={(e) => setAnswer("clinic", e.target.value)}
-                      className={inputCls(!!answerErr.clinic)}
-                    />
-                    {answerErr.clinic && <div className={ERR}>{answerErr.clinic}</div>}
-                  </div>
-                  <div>
-                    <Label htmlFor="q-clinicLocation">Hospital / Clinic location</Label>
-                    <input
-                      id="q-clinicLocation"
-                      name="clinicLocation"
-                      autoComplete="address-level2"
-                      placeholder="City, area"
-                      value={answers.clinicLocation}
-                      aria-invalid={!!answerErr.clinicLocation}
-                      onChange={(e) => setAnswer("clinicLocation", e.target.value)}
-                      className={inputCls(!!answerErr.clinicLocation)}
-                    />
-                    {answerErr.clinicLocation && <div className={ERR}>{answerErr.clinicLocation}</div>}
-                  </div>
-                </div>
-
-                <Choices
-                  id="occupation"
-                  legend="Occupation"
-                  options={OCCUPATIONS}
-                  value={answers.occupation}
-                  onChange={(v) => setAnswer("occupation", v)}
-                  error={answerErr.occupation}
-                />
-                <Choices
-                  id="ranAdsBefore"
-                  legend="Have you run paid ads before?"
-                  options={["Yes", "No"]}
-                  value={ranAds === null ? "" : ranAds ? "Yes" : "No"}
-                  onChange={(v) => setAnswer("ranAdsBefore", v === "Yes")}
-                  error={answerErr.ranAdsBefore}
-                />
-
-                {branch && ranAds !== null && (
-                  <div className="grid gap-5 rounded-2xl border border-ay-line bg-ay-panel-2 p-4 max-[560px]:p-3.5">
-                    {!ranAds && (
-                      <Choices
-                        id="launchTimeline"
-                        legend="When are you planning to launch paid ads?"
-                        options={LAUNCH_TIMELINES}
-                        value={answers.launchTimeline}
-                        onChange={(v) => setAnswer("launchTimeline", v)}
-                        error={answerErr.launchTimeline}
-                      />
-                    )}
-                    <Choices
-                      id="adPlatforms"
-                      multi
-                      legend={ranAds ? "Which platforms have you run ads on?" : "Which platforms would you like to focus on?"}
-                      options={branch.platforms}
-                      value={answers.adPlatforms}
-                      onChange={(v) => setAnswer("adPlatforms", v)}
-                      error={answerErr.adPlatforms}
-                    />
-                    <Choices
-                      id="adBudget"
-                      legend={ranAds ? "What is your current monthly advertising budget?" : "Choose your preferred monthly advertising budget."}
-                      options={AD_BUDGETS}
-                      value={answers.adBudget}
-                      onChange={(v) => setAnswer("adBudget", v)}
-                      error={answerErr.adBudget}
-                    />
-                    {ranAds && (
-                      <Choices
-                        id="adChallenges"
-                        multi
-                        legend="What challenges are you facing with your current advertising campaigns?"
-                        options={AD_CHALLENGES}
-                        value={answers.adChallenges}
-                        onChange={(v) => setAnswer("adChallenges", v)}
-                        error={answerErr.adChallenges}
-                      />
-                    )}
-                    <Choices
-                      id="scaleWillingness"
-                      legend="Are you willing to scale your monthly advertising budget to ₹5 Lakhs or above?"
-                      options={branch.scale}
-                      value={answers.scaleWillingness}
-                      onChange={(v) => setAnswer("scaleWillingness", v)}
-                      error={answerErr.scaleWillingness}
-                    />
-                  </div>
-                )}
-
-                <Choices
-                  id="growthObjectives"
-                  multi
-                  legend="What is your primary business growth objective?"
-                  options={GROWTH_OBJECTIVES}
-                  value={answers.growthObjectives}
-                  onChange={(v) => setAnswer("growthObjectives", v)}
-                  error={answerErr.growthObjectives}
-                />
-                <Choices
-                  id="monthlyRevenue"
-                  legend="What is your current average monthly business revenue?"
-                  options={MONTHLY_REVENUES}
-                  value={answers.monthlyRevenue}
-                  onChange={(v) => setAnswer("monthlyRevenue", v)}
-                  error={answerErr.monthlyRevenue}
-                />
+              <div className="mt-5 grid gap-3">
+                {ANSWER_FIELDS.map((f) => {
+                  const err = answerErr[f.id];
+                  const id = `q-${f.id}`;
+                  return (
+                    <div key={f.id}>
+                      <Label htmlFor={id}>
+                        {f.label}
+                        {f.optional && <span className="ml-1.5 normal-case tracking-normal opacity-80">(optional)</span>}
+                      </Label>
+                      {f.options ? (
+                        <div className="relative">
+                          <select
+                            id={id}
+                            name={f.id}
+                            value={answers[f.id]}
+                            aria-invalid={!!err}
+                            onChange={(e) => setAnswer(f.id, e.target.value)}
+                            className={`${inputCls(!!err)} cursor-pointer appearance-none pr-10 ${answers[f.id] ? "" : "text-ay-muted"}`}
+                          >
+                            <option value="" disabled>
+                              {f.placeholder}
+                            </option>
+                            {f.options.map((o) => (
+                              <option key={o} value={o} className="bg-ay-panel text-ay-fg">
+                                {o}
+                              </option>
+                            ))}
+                          </select>
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 20 20"
+                            className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 fill-ay-muted"
+                          >
+                            <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" />
+                          </svg>
+                        </div>
+                      ) : (
+                        <input
+                          id={id}
+                          name={f.id}
+                          type={f.inputMode === "url" ? "url" : "text"}
+                          inputMode={f.inputMode}
+                          autoComplete={f.autoComplete}
+                          placeholder={f.placeholder}
+                          value={answers[f.id]}
+                          aria-invalid={!!err}
+                          onChange={(e) => setAnswer(f.id, e.target.value)}
+                          className={inputCls(!!err)}
+                        />
+                      )}
+                      {err && <div className={ERR}>{err}</div>}
+                    </div>
+                  );
+                })}
               </div>
               <SubmitError message={submitError} />
               <Button type="submit" size="block" arrow={!submitting} disabled={submitting} className={`mt-[22px] py-4! ${submitting ? "cursor-wait opacity-70" : ""}`}>
@@ -714,54 +647,5 @@ function SubmitError({ message }: { message: string }) {
     <div role="alert" className="mt-4 text-center text-[15px] font-medium text-[#FF6B6B]">
       {message}
     </div>
-  );
-}
-
-type ChoicesProps = { id: QualificationField; legend: string; options: string[]; error?: string } & (
-  | { multi?: false; value: string; onChange: (v: string) => void }
-  | { multi: true; value: string[]; onChange: (v: string[]) => void }
-);
-
-/** A question answered with pills: radio buttons, or checkboxes when `multi`. */
-function Choices(props: ChoicesProps) {
-  const { id, legend, options, error } = props;
-  return (
-    <fieldset id={`q-${id}`} aria-invalid={!!error} className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-2 text-[15.5px] font-semibold leading-snug text-ay-fg">
-        {legend}
-        {props.multi && <span className="ml-1.5 text-[13px] font-medium text-ay-muted">(choose all that apply)</span>}
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map((o) => {
-          const checked = props.multi ? props.value.includes(o) : props.value === o;
-          return (
-            <label key={o} className="cursor-pointer">
-              <input
-                type={props.multi ? "checkbox" : "radio"}
-                name={id}
-                value={o}
-                checked={checked}
-                onChange={() => {
-                  if (props.multi) props.onChange(checked ? props.value.filter((x) => x !== o) : [...props.value, o]);
-                  else props.onChange(o);
-                }}
-                className="peer sr-only"
-              />
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[14.5px] font-medium leading-tight transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ay-brand/40 ${
-                  checked
-                    ? "border-ay-brand bg-ay-brand/10 text-ay-brand"
-                    : `${error ? "border-[#FF6B6B]/60" : "border-ay-line-2"} text-ay-fg hover:border-ay-brand`
-                }`}
-              >
-                {checked && <TickIcon className="h-3.5 w-3.5 shrink-0" />}
-                {o}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-      {error && <div className={ERR}>{error}</div>}
-    </fieldset>
   );
 }
