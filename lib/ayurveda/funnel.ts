@@ -31,15 +31,7 @@ export const ANNUAL_TURNOVERS = [
   "Prefer Not to Disclose",
 ];
 
-export const MONTHLY_AD_SPENDS = [
-  "Not Running Ads Yet",
-  "Below ₹50,000",
-  "₹50,000 – ₹1 Lakh",
-  "₹1 – 2 Lakhs",
-  "₹2 – 5 Lakhs",
-  "₹5 – 10 Lakhs",
-  "Above ₹10 Lakhs",
-];
+export const MONTHLY_AD_SPENDS = ["₹5 – 10 Lakhs", "₹10 – 20 Lakhs", "₹20 – 50 Lakhs", "Above ₹50 Lakhs"];
 
 export const BRANCH_COUNTS = ["1", "2 – 3", "4 – 5", "6 – 10", "More than 10"];
 
